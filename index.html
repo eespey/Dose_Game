@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Occupational Dose Game</title>
+<style>
+  body { 
+    font-family: sans-serif; 
+    text-align: center; 
+    background: linear-gradient(to bottom, #d4e4d2, #e6f3ff); /* Fade from pastel green to light blue */
+    min-height: 100vh; /* Ensure gradient covers full height */
+  }
+  h1 {
+    font-size: 2.5em; /* Larger text for emphasis */
+    padding: 15px 20px; /* Padding for space */
+	background: rgba(125, 165, 252, 0.3);
+    color: #2c3e50; /* Dark text for contrast */
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2); /* Subtle shadow */
+    border: 2px solid rgba(160, 187, 243, 0.5); /* Subtle border */
+    border-radius: 10px; /* Rounded corners */
+    display: inline-block; /* Prevents full-width stretching */
+    margin: 20px auto; /* Centered with margin */
+    box-shadow: 0 0 10px rgba(109, 152, 245, 0.3); /* Soft glow effect */
+  }
+  .row { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
+  .placeholder {
+    width: 210px; height: 310px; border: 2px dotted #aaa;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; background-color: #f5f5f5;
+    transition: transform 0.2s; border-radius: 8px; /* Rounded corners */
+    position: relative; /* For absolute positioning of icons */
+  }
+  .card {
+    width: 200px; height: 300px; border: 2px solid #333;
+    background-color: white; display: flex; flex-direction: column;
+    justify-content: space-between; padding: 5px; box-sizing: border-box;
+    cursor: grab; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    transition: transform 0.2s; border-radius: 8px; /* Rounded corners */
+    position: relative; /* For absolute positioning of icons */
+  }
+  .card:hover {
+    transform: scale(1.02);
+  }
+  .card img { max-height: 230px; object-fit: cover; }
+  .title { font-weight: bold; font-size: 14px; }
+  .subtitle { font-size: 10px; color: #555; gap: 12px; }
+  .reference { font-size: 8px; color: #777; }
+  .explanation {
+    font-size: 12px; color: #333; background: #eef; padding: 5px; border-radius: 5px;
+    height: 200px; overflow: auto;
+  }
+  .result-card {
+    width: 200px; height: 300px; border: 2px solid #333;
+    background-color: white; display: flex; flex-direction: column;
+    justify-content: space-between; padding: 5px; box-sizing: border-box;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); border-radius: 8px; /* Rounded corners */
+    perspective: 1000px; /* For 3D flip effect */
+    cursor: pointer;
+  }
+  .result-card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.6s;
+    transform-style: preserve-3d;
+  }
+  .result-card-front, .result-card-back {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 5px; box-sizing: border-box; border-radius: 8px;
+  }
+  .result-card-front {
+    background-color: white;
+  }
+  .result-card-front img {
+    max-height: 230px;
+    object-fit: cover;
+  }
+  .result-card-back {
+    transform: rotateY(180deg);
+    background-color: #f5f5f5;
+  }
+  .result-card-back .title, .result-card-back .subtitle, .result-card-back .reference, .result-card-back .explanation {
+    display: block;
+  }
+  .result-card-back .mSv-display {
+    font-size: 16px;
+    font-weight: bold;
+    color: #2c3e50;
+    margin-top: 5px;
+  }
+  .result-row { display: flex; gap: 24px; justify-content: center; }
+  #result {
+    padding: 10px; border-radius: 8px; margin-top: 20px;
+  }
+  #result .correct-order {
+    font-size: 18px; font-weight: bold; color: #2c3e50;
+    margin-bottom: 10px;
+  }
+  .hide-btn {
+    margin-top: 10px; padding: 8px 16px; background-color: #e74c3c; /* Reddish color */
+    color: white; border: none; border-radius: 5px; cursor: pointer;
+    transition: background-color 0.3s;
+  }
+  .hide-btn:hover {
+    background-color: #c0392b; /* Darker red on hover */
+  }
+  .check-mark {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 36px; /* Larger check mark */
+    color: #27ae60; /* Green */
+  }
+  .ex-mark {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 36px; /* Larger ex mark */
+    color: #e74c3c; /* Red */
+  }
+  .flipped {
+    transform: rotateY(180deg);
+  }
+</style>
+</head>
+<body>
+
+<h1>Can you put these cards in order based on how much radiation you think a person working each job receives (in a year)?</h1>
+<p>Drag the cards from LOWEST to HIGHEST, then click the "Check Order" or "Reveal Correct Order" button.</p>
+
+<div class="row" id="placeholders"></div>
+
+<button id="check-btn" style="margin-top:20px; padding: 10px 20px; background-color: #3498db; color: white; border: none; border-radius: 5px; cursor: pointer;">Check Order</button>
+<button id="reveal-btn" style="margin-top:20px; margin-left: 10px; padding: 10px 20px; background-color: #2ecc71; color: white; border: none; border-radius: 5px; cursor: pointer;">Reveal Correct Order</button>
+<div id="result" style="margin-top:20px;"></div>
+
+<script>
+const correctCards = [
+  { id: 1, img: 'Images/Sub.png', title: 'US Navy Nuclear Propulsion', subtitle: '(Fleet Workers, 2023)', reference: 'NNPP, Dept of the Navy Report NT-24-2', explanation: '"Fleet personnel operating nuclear-powered submarines receive less total annual exposure than they would if they were stationed ashore performing work not involving occupational radiation exposure. This exposure is less because of the low natural background radiation in a steel hull submerged in the ocean compared to the natural background radiation from cosmic, terrestrial, and radon sources on shore (and the effectiveness of the shielding aboard ships)."', mSv: 0.05 },
+  { id: 2, img: 'Images/Medicine.png', title: 'Nuclear Medicine', subtitle: '(e.g., Physicians, Nurses, Technologists)', reference: 'UNSCEAR 2020/2021 Report Vol IV Annex D', explanation: '"Nuclear medicine procedures involve the introduction of unsealed radioactive substances into the body, most commonly to obtain images that provide information on either organ structure or function." Potential contributors to personnel exposure include preparing and injecting the radiopharmaceutical and being in close proximity to the patient (i.e., patient positioning, providing care).', mSv: 0.4 },
+  { id: 3, img: 'Images/Coal.png', title: 'Coal Mining', subtitle: '                                  ', reference: 'UNSCEAR 2020/2021 Report Vol IV Annex D', explanation: '"As radioactive substances are found in variable quantities in all natural material, extraction and processing can result in significant exposure to workers...The main potential sources of occupational exposure [in coal mining]...are the natural radionuclides arising from the radioactive decay of the <sup>238</sup>U and <sup>232</sup>Th series. Exposure may occur via three main routes: (a) inhalation of radon and its progeny; (b) inhalation and ingestion of ore dust; and (c) external irradiation with gamma rays."', mSv: 1.6 },
+  { id: 4, img: 'Images/Aviation.png', title: 'Commercial Aviation', subtitle: '                                  ', reference: 'UNSCEAR 2020/2021 Report Vol IV Annex D', explanation: '"Aircrew are exposed to cosmic radiation." Dose rate increases with the altitude above sea level.  Dose rate varies by latitudes as the geomagnetic shielding deflects some charged particles towards the poles.  Dose rate is less during times of high solar activity, which increases the scattering of particles headed toward earth. "The route dose of a flight thus depends physically on the altitude profile, the latitude, the date and the duration of the flight."', mSv: 2.7 },
+  { id: 5, img: 'Images/ISS.png', title: 'International Space Station', subtitle: '(6-month mission)', reference: 'UNSCEAR 2020/2021 Report Vol IV Annex D', explanation: 'Because of the lack of atmospheric protection, "[t]he naturally occurring radiation environment in space differs substantially from that experienced on earth, in both type and intensity. Three main sources...[are] (a) galactic cosmic rays; (b) solar particle events, and (c) radiation from particles trapped" in the magnetic field of Earth.', mSv: 72 }
+];
+
+let currentOrder = [...correctCards].sort(() => Math.random() - 0.5);
+
+function renderBoard(cards) {
+  const placeholders = document.getElementById('placeholders');
+  placeholders.innerHTML = '';
+
+  cards.forEach((card, index) => {
+    const placeholder = document.createElement('div');
+    placeholder.className = 'placeholder';
+    placeholder.dataset.index = index;
+    placeholder.addEventListener('dragover', e => e.preventDefault());
+    placeholder.addEventListener('drop', drop);
+
+    if (index === 0) {
+      const label = document.createElement('div');
+      label.textContent = 'LOWEST';
+      label.style.fontWeight = 'bold';
+      placeholders.appendChild(label);
+    }
+    if (index === cards.length - 1) {
+      placeholder.style.flexDirection = 'column-reverse';
+    }
+
+    if (card) placeholder.appendChild(createCard(card));
+    placeholders.appendChild(placeholder);
+
+    if (index === cards.length - 1) {
+      const label = document.createElement('div');
+      label.textContent = 'HIGHEST';
+      label.style.fontWeight = 'bold';
+      placeholders.appendChild(label);
+    }
+  });
+}
+
+function createCard(card) {
+  const cardDiv = document.createElement('div');
+  cardDiv.className = 'card';
+  cardDiv.draggable = true;
+  cardDiv.dataset.id = card.id;
+
+  cardDiv.innerHTML = `
+    <img src="${card.img}" alt="${card.title}">
+    <div class="title">${card.title}</div>
+    ${card.subtitle ? `<div class="subtitle">${card.subtitle}</div>` : ''}
+    <div class="reference">${card.reference}</div>
+  `;
+
+  cardDiv.addEventListener('dragstart', dragStart);
+  return cardDiv;
+}
+
+let draggedId = null;
+
+function dragStart(e) {
+  draggedId = e.currentTarget.dataset.id;
+  e.dataTransfer.setData('text/plain', draggedId);
+}
+
+function drop(e) {
+  e.preventDefault();
+  const targetIndex = +e.currentTarget.dataset.index;
+  const draggedIndex = currentOrder.findIndex(c => c.id == draggedId);
+
+  if (draggedIndex !== -1 && draggedIndex !== targetIndex) {
+    // Remove the dragged card and insert it at the target position, shifting others
+    const [draggedCard] = currentOrder.splice(draggedIndex, 1);
+    currentOrder.splice(targetIndex, 0, draggedCard);
+
+    renderBoard(currentOrder);
+  }
+}
+
+document.getElementById('check-btn').addEventListener('click', () => {
+  const resultDiv = document.getElementById('result');
+  resultDiv.innerHTML = '';
+
+  // Add check/ex marks to cards based on current order
+  const placeholders = document.getElementById('placeholders').children;
+  for (let i = 0; i < currentOrder.length; i++) {
+    const card = currentOrder[i];
+    const placeholder = placeholders[i + 1]; // Skip LOWEST label
+    const cardDiv = placeholder.querySelector('.card');
+
+    // Remove existing icons to avoid duplication
+    const existingIcon = cardDiv.querySelector('.check-mark, .ex-mark');
+    if (existingIcon) cardDiv.removeChild(existingIcon);
+
+    const icon = document.createElement('span');
+    const correctIndex = correctCards.findIndex(c => c.id === card.id);
+    if (i === correctIndex) {
+      icon.className = 'check-mark';
+      icon.textContent = '✔';
+    } else {
+      icon.className = 'ex-mark';
+      icon.textContent = '✘';
+    }
+    cardDiv.appendChild(icon);
+  }
+});
+
+document.getElementById('reveal-btn').addEventListener('click', () => {
+  const resultDiv = document.getElementById('result');
+  resultDiv.innerHTML = '';
+
+  // Add check/ex marks to cards based on current order
+  const placeholders = document.getElementById('placeholders').children;
+  for (let i = 0; i < currentOrder.length; i++) {
+    const card = currentOrder[i];
+    const placeholder = placeholders[i + 1]; // Skip LOWEST label
+    const cardDiv = placeholder.querySelector('.card');
+
+    // Remove existing icons to avoid duplication
+    const existingIcon = cardDiv.querySelector('.check-mark, .ex-mark');
+    if (existingIcon) cardDiv.removeChild(existingIcon);
+
+    const icon = document.createElement('span');
+    const correctIndex = correctCards.findIndex(c => c.id === card.id);
+    if (i === correctIndex) {
+      icon.className = 'check-mark';
+      icon.textContent = '✔';
+    } else {
+      icon.className = 'ex-mark';
+      icon.textContent = '✘';
+    }
+    cardDiv.appendChild(icon);
+  }
+
+  // Display flippable correct order in result section
+  const correctRow = document.createElement('div');
+  correctRow.className = 'result-row';
+  correctCards.forEach(card => {
+    const div = document.createElement('div');
+    div.className = 'result-card';
+    const inner = document.createElement('div');
+    inner.className = 'result-card-inner';
+
+    const front = document.createElement('div');
+    front.className = 'result-card-front';
+    front.innerHTML = `
+      <img src="${card.img}" alt="${card.title}">
+      <div class="title">${card.title}</div>
+      ${card.subtitle ? `<div class="subtitle">${card.subtitle}</div>` : ''}
+      <div class="reference">${card.reference}</div>
+    `;
+
+    const back = document.createElement('div');
+    back.className = 'result-card-back';
+    back.innerHTML = `
+      <div class="title">${card.title}</div>
+
+      <div class="explanation">${card.explanation}</div>
+      <div class="mSv-display"><strong>${card.mSv}</strong> mSv</div>
+    `;
+
+    inner.appendChild(front);
+    inner.appendChild(back);
+    div.appendChild(inner);
+    correctRow.appendChild(div);
+
+    // Add flip functionality
+    div.addEventListener('click', () => {
+      inner.classList.toggle('flipped');
+    });
+  });
+  const correctOrderText = document.createElement('div');
+  correctOrderText.className = 'correct-order';
+  correctOrderText.textContent = 'Correct Order:';
+  const instructionsText = document.createElement('div');
+  instructionsText.textContent = 'Click on a card below to reveal details';
+  instructionsText.style.fontStyle = 'italic';
+  instructionsText.style.color = '#555';
+  instructionsText.style.marginBottom = '10px';
+  resultDiv.appendChild(document.createElement('hr'));
+  resultDiv.appendChild(correctOrderText);
+  resultDiv.appendChild(instructionsText);
+  resultDiv.appendChild(correctRow);
+  resultDiv.appendChild(document.createElement('br'));
+
+  // Add Hide and Refresh button
+  const hideBtn = document.createElement('button');
+  hideBtn.className = 'hide-btn';
+  hideBtn.textContent = 'Hide & Reshuffle';
+  hideBtn.addEventListener('click', () => {
+    location.reload(); // Reloads the page to reset
+  });
+  resultDiv.appendChild(hideBtn);
+});
+
+renderBoard(currentOrder);
+</script>
+
+</body>
+</html>
